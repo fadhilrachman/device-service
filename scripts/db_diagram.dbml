@@ -85,19 +85,13 @@ Table camera_profiles {
 Table printer_profiles {
   id varchar(36) [pk]
   name varchar(200) [not null]
-  image varchar(500)
-  status boolean [not null, default: true]
-  connection varchar(50)
+  battery integer
   driver_type varchar(50)
   transport varchar(50)
-  model varchar(100)
   device_identifier varchar(100)
-  dpi integer
-  width_dots integer
-  max_height_dots integer
-  media_type varchar(50)
   label_width integer
   label_height integer
+  dpi integer
   darkness integer
   speed integer
   cut boolean
@@ -106,8 +100,7 @@ Table printer_profiles {
   dither varchar(50)
   qr_size integer
   template varchar(200)
-  retry_policy varchar(50)
-  calibration_offsets json
+  print_entitlement json
   created_at timestamp [not null]
   updated_at timestamp [not null]
   deleted_at timestamp

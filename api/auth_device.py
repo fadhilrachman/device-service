@@ -376,25 +376,55 @@ def refresh_device_token(payload: DeviceRefreshRequest):
     return _forward(response)
 
 
+def _revoke_device_target(db: Session, payload: DeviceRevokeRequest, request: Request) -> Device | None:
+    """Resolve the local device being revoked.
+
+    The kiosk calls revoke with its own access token, so ``client_id`` (==
+    ``devices.device_code``) is the most reliable identity. Operator tokens
+    carry no client_id, so fall back to ``device_id`` interpreted as the
+    local ``devices.id``.
+    """
+    client_id = getattr(request.state, "sso_client_id", None)
+    if isinstance(client_id, str) and client_id.strip():
+        device = db.query(Device).filter(Device.device_code == client_id.strip()).first()
+        if device is not None:
+            return device
+    return db.get(Device, str(payload.device_id))
+
+
 @router.post(
     "/revoke/",
     operation_id="auth_device_revoke_create",
-    summary="Device authorization - revoke device",
+    summary="Device authorization - revoke device (local disconnect)",
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
         403: {"description": "Caller cannot revoke this device"},
         404: {"description": "Device not found"},
     },
 )
-def revoke_device(payload: DeviceRevokeRequest, request: Request):
-    try:
-        response = SSOClient().revoke(
-            payload.model_dump(mode="json", exclude_none=True),
-            _get_access_token(request),
-        )
-    except SSOError as exc:
-        raise HTTPException(status_code=exc.status_code or status.HTTP_502_BAD_GATEWAY, detail=exc.message)
-    return _forward(response)
+def revoke_device(payload: DeviceRevokeRequest, request: Request, db: Session = Depends(get_db)):
+    """Mark the device disconnected locally.
+
+    The SSO revoke call is intentionally commented out for now: this endpoint
+    only updates the local registry so the dashboard reflects the revocation.
+    The liveness middleware skips this path so it cannot flip the result back
+    to "connect".
+    """
+    # SSO revoke (disabled temporarily):
+    # try:
+    #     response = SSOClient().revoke(
+    #         payload.model_dump(mode="json", exclude_none=True),
+    #         _get_access_token(request),
+    #     )
+    # except SSOError as exc:
+    #     raise HTTPException(status_code=exc.status_code or status.HTTP_502_BAD_GATEWAY, detail=exc.message)
+    # return _forward(response)
+    device = _revoke_device_target(db, payload, request)
+    if device is None or device.deleted_at is not None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device not found.")
+    device.connectivity = "disconnect"
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @resource_router.post(

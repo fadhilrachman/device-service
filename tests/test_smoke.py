@@ -147,21 +147,37 @@ with TestClient(app, headers=AUTH_HEADERS) as client:
     assert heartbeat["storage_state"] == "ok"
     ok("PATCH /devices/heartbeat (online)")
 
-    # 4. Empty config bundle (config-only: no assignment/booth/campaign keys)
+    # 4. Empty config bundle (campaign fills in from the assignment)
     r = client.get("/config")
     assert r.status_code == 200
     cfg = r.json()
     assert cfg["device"]["id"] == me["id"]
     assert cfg["frames"] == [] and cfg["offline_vouchers"] == 0
-    assert "assignment" not in cfg and "booth" not in cfg and "campaign" not in cfg
+    assert "assignment" not in cfg and "booth" not in cfg
     assert set(cfg) == {
         "device",
         "camera_profile",
         "printer_profile",
+        "campaign",
         "frames",
         "offline_vouchers",
     }, set(cfg)
-    ok("GET /config (config-only, empty)")
+    assert cfg["campaign"] == {
+        "id": "camp-smoke",
+        "name": "Smoke Campaign",
+        "status": "draft",
+        "price": 50000.0,
+        "session_limit": None,
+        "active_from": None,
+        "active_until": None,
+        "activation_rules": None,
+        "frame_set": None,
+        "print_policy": None,
+        "delivery_policy": None,
+        "payment_plan_id": None,
+        "payment_price_id": None,
+    }, cfg["campaign"]
+    ok("GET /config (empty bundle, campaign from assignment)")
 
     # template list (empty)
     r = client.get("/templates")
@@ -240,6 +256,9 @@ with TestClient(app, headers=AUTH_HEADERS) as client:
     assert [frame["id"] for frame in templates.json()] == ["frame-public-1"]
     assert templates.json()[0]["transforms"] == {"slots": [{"x": 10, "y": 20}]}
     assert templates.json()[0]["publish_state"] == "public"
+    assert config.json()["campaign"]["id"] == "camp-smoke"
+    assert config.json()["campaign"]["name"] == "Smoke Campaign"
+    assert float(config.json()["campaign"]["price"]) == 50000.0
     ok("GET /config.frames matches campaign templates exactly")
 
     # 5. Start a session (direct write, offline flag comes from the client)
@@ -529,7 +548,10 @@ with TestClient(app, headers=AUTH_HEADERS) as client:
         ).count() == push_before + 1
         assert push.status == "success" and push.error is None, (push.status, push.error)
         assert push.trigger == "api" and push.finished_at is not None, push.trigger
-    ok("successful GET logs a push row (server -> kiosk)")
+        assert push.meta == {"path": "/vouchers"}, push.meta
+        assert push.tables is not None and set(push.tables) == {"vouchers"}, push.tables
+        assert push.tables["vouchers"] == {"new": 0, "total": 3}, push.tables
+    ok("successful GET logs a push row with per-module new-row counts")
 
     # ...but status_trigger polling never logs.
     with remote_session() as db:
@@ -655,6 +677,60 @@ with TestClient(app, headers=AUTH_HEADERS) as client:
         assert row.connectivity == "connect", row.connectivity
         assert row.last_synced_at is not None
     ok("GET marks connectivity connect + stamps last_synced_at")
+
+    # push rows carry per-module new-row counts keyed by the fetched module;
+    # the epoch watermark (None) counts every live row in the module.
+    latest_push = lambda db: (  # noqa: E731
+        db.query(DeviceSyncLog)
+        .filter(DeviceSyncLog.device_id == "test-device-live", DeviceSyncLog.type == "push")
+        .order_by(DeviceSyncLog.started_at.desc())
+        .first()
+    )
+    with remote_session() as db:
+        db.get(Device, "test-device-live").last_synced_at = None
+        db.commit()
+    r = client.get("/templates", headers=live_headers)
+    assert r.status_code == 200, r.text
+    with remote_session() as db:
+        push = latest_push(db)
+        assert push.meta == {"path": "/templates"}, push.meta
+        assert push.tables["templates"] == {"frames_published": 2, "total": 2}, push.tables
+    ok("push /templates counts published frames newer than the watermark")
+
+    with remote_session() as db:
+        db.get(Device, "test-device-live").last_synced_at = None
+        db.commit()
+    r = client.get("/config", headers=live_headers)
+    assert r.status_code == 200, r.text
+    with remote_session() as db:
+        cfg = latest_push(db).tables["config"]
+        assert cfg["device"] == 1 and cfg["frames"] == 2, cfg
+        assert cfg["camera_profile"] == 0 and cfg["printer_profile"] == 0, cfg
+        assert cfg["total"] == 3, cfg
+    ok("push /config counts device row + published frames (no profiles linked)")
+
+    with remote_session() as db:
+        db.get(Device, "test-device-live").last_synced_at = None
+        db.commit()
+    r = client.get("/devices/me", headers=live_headers)
+    assert r.status_code == 200, r.text
+    with remote_session() as db:
+        push = latest_push(db)
+        assert push.tables["assignment"] == {
+            "assignment": 0,
+            "booth": 0,
+            "campaign": 0,
+            "total": 0,
+        }, push.tables
+    ok("push /devices/me counts assignment/booth/campaign (zero without one)")
+
+    r = client.get("/sessions", headers=live_headers)
+    assert r.status_code == 200, r.text
+    with remote_session() as db:
+        push = latest_push(db)
+        assert push.meta == {"path": "/sessions"}, push.meta
+        assert push.tables is None, push.tables
+    ok("push row for a GET without module payload has NULL tables")
 
     # write methods flip connect but never stamp last_synced_at.
     with remote_session() as db:

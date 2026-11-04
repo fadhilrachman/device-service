@@ -12,6 +12,7 @@ __all__ = [
     "DeviceConfigResponse",
     "DeviceResponse",
     "FrameTemplateResponse",
+    "PrinterPrintEntitlement",
     "PrinterProfileResponse",
 ]
 
@@ -36,23 +37,25 @@ class CameraProfileResponse(BaseModel):
     video_settings: Optional[dict[str, Any]] = None
 
 
+class PrinterPrintEntitlement(BaseModel):
+    prints_per_session: int = 1
+    max_reprint: int = 0
+    copy_count: int = 5
+    print_required: bool = False
+    unhealthy_action: str = "continue"
+
+
 class PrinterProfileResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str
     name: str
-    image: Optional[str] = None
-    status: bool
-    connection: Optional[str] = None
+    battery: Optional[int] = None
     driver_type: Optional[str] = None
     transport: Optional[str] = None
-    model: Optional[str] = None
     device_identifier: Optional[str] = None
-    dpi: Optional[int] = None
-    width_dots: Optional[int] = None
-    max_height_dots: Optional[int] = None
-    media_type: Optional[str] = None
     label_width: Optional[int] = None
     label_height: Optional[int] = None
+    dpi: Optional[int] = None
     darkness: Optional[int] = None
     speed: Optional[int] = None
     cut: Optional[bool] = None
@@ -61,8 +64,7 @@ class PrinterProfileResponse(BaseModel):
     dither: Optional[str] = None
     qr_size: Optional[int] = None
     template: Optional[str] = None
-    retry_policy: Optional[str] = None
-    calibration_offsets: object = None
+    print_entitlement: Optional[PrinterPrintEntitlement] = None
 
 
 class FrameTemplateResponse(BaseModel):
@@ -87,5 +89,6 @@ class DeviceConfigResponse(BaseModel):
     device: Optional[DeviceResponse] = None
     camera_profile: Optional[CameraProfileResponse] = None
     printer_profile: Optional[PrinterProfileResponse] = None
+    campaign: Optional[CampaignResponse] = None
     frames: list[FrameTemplateResponse] = []
     offline_vouchers: int = 0

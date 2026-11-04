@@ -9,6 +9,7 @@ from models.booth import Booth
 from models.camera_profile import CameraProfile
 from models.campaign import Campaign
 from models.device import Device
+from models.printer_profile import PrinterProfile
 from schemas.catalog import BoothResponse, CampaignResponse
 from schemas.device import (
     DeviceAssignmentResponse,
@@ -81,6 +82,18 @@ def heartbeat(payload: DeviceHeartbeatRequest, request: Request, db: Session = D
                 status_code=404, detail='Camera profile is not linked to this device.'
             )
         camera.battery = payload.battery
+        db.flush()
+    if payload.printer_battery is not None:
+        printer = (
+            db.get(PrinterProfile, device.printer_profile_id)
+            if device.printer_profile_id
+            else None
+        )
+        if printer is None:
+            raise HTTPException(
+                status_code=404, detail='Printer profile is not linked to this device.'
+            )
+        printer.battery = payload.printer_battery
         db.flush()
     if payload.printer_health is not None:
         device.printer_health = payload.printer_health

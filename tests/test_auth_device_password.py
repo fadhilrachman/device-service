@@ -24,6 +24,7 @@ from database import remote_session  # noqa: E402
 from lib.password import hash_password  # noqa: E402
 from main import app  # noqa: E402
 from models.device import Device  # noqa: E402
+from models.device_sync_log import DeviceSyncLog  # noqa: E402
 
 
 def _make_token(client_id="TEST-PW-01"):
@@ -117,3 +118,38 @@ def test_device_code_in_body_rejected(client):
         headers=_auth(),
     )
     assert r.status_code == 422, r.text
+
+
+def _latest_verify_failure(device_id="dev-pw-test-1"):
+    """Newest failed verify-password sync-log row for the device, if any."""
+    with remote_session() as db:
+        return (
+            db.query(DeviceSyncLog)
+            .filter(
+                DeviceSyncLog.device_id == device_id,
+                DeviceSyncLog.status == "failed",
+                DeviceSyncLog.error.like("POST /auth/device/verify-password%"),
+            )
+            .order_by(DeviceSyncLog.started_at.desc(), DeviceSyncLog.id.desc())
+            .first()
+        )
+
+
+def test_invalid_password_logs_detail_message(client):
+    """The liveness middleware must store the response detail, not just HTTP 401."""
+    r = client.post("/auth/device/verify-password/", json={"password": "wrong"}, headers=_auth())
+    assert r.status_code == 401, r.text
+    log = _latest_verify_failure()
+    assert log is not None, "failed verify-password must write a sync log"
+    assert "Invalid password" in (log.error or ""), log.error
+    assert "HTTP 401" not in (log.error or ""), log.error
+
+
+def test_validation_error_logs_detail_message(client):
+    """FastAPI 422 bodies carry a detail list; its msgs must reach the log."""
+    r = client.post("/auth/device/verify-password/", json={"password": ""}, headers=_auth())
+    assert r.status_code == 422, r.text
+    log = _latest_verify_failure()
+    assert log is not None, "failed verify-password must write a sync log"
+    assert "String should have at least 1 character" in (log.error or ""), log.error
+    assert "HTTP 422" not in (log.error or ""), log.error

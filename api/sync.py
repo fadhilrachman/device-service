@@ -13,6 +13,7 @@ from models.device import Device
 from models.device_sync_log import DeviceSyncLog
 from models.frame_template import FrameTemplate
 from models.payment import Payment
+from models.printer_profile import PrinterProfile
 from models.session import ActivationMode, SessionModel, SessionState
 from models.session_device_log import SessionDeviceLog
 from models.voucher import Voucher
@@ -31,8 +32,8 @@ MAX_ERRORS_PER_TABLE = 10
 # Columns the kiosk may self-report through BulkSyncRequest.device. Identity,
 # binding and capabilities columns stay admin/SSO owned, so they are never
 # written from here. printer_health is a ConnectionState enum and is unwrapped
-# to its plain string value before hitting the Text column. battery is handled
-# separately: it lands on the linked camera_profiles row, not on devices.
+# to its plain string value before hitting the Text column. Camera and printer
+# battery are handled separately and land on their linked profile rows.
 DEVICE_SYNC_FIELDS = ("app_version", "storage_state", "printer_health")
 
 
@@ -288,7 +289,8 @@ def _apply_device_update(db: Session, device: Device, item) -> bool:
     values "connect"/"disconnect", enforced by the schema; a legacy
     camera_health value is accepted but ignored). Battery is stored on the
     linked camera_profiles row instead of devices, so the device must have a
-    camera profile or the whole sync is rejected with 404. Liveness stamps
+    camera profile or the whole sync is rejected with 404. Printer battery
+    similarly requires a linked printer profile. Liveness stamps
     (last_seen_at, last_heartbeat, connectivity) stay server-owned and are set
     to server time, so a kiosk cannot backdate them. `updated_at` is
     deliberately not touched: it flags config changes for the admin has_update
@@ -321,6 +323,20 @@ def _apply_device_update(db: Session, device: Device, item) -> bool:
         if camera.battery != item.battery:
             camera.battery = item.battery
             changed = True
+    if item.printer_battery is not None:
+        printer = (
+            db.get(PrinterProfile, device.printer_profile_id)
+            if device.printer_profile_id
+            else None
+        )
+        if printer is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Printer profile is not linked to this device.",
+            )
+        if printer.battery != item.printer_battery:
+            printer.battery = item.printer_battery
+            changed = True
     db.flush()
     return changed
 
@@ -336,8 +352,8 @@ def _apply_device_update(db: Session, device: Device, item) -> bool:
         "savepoints: one bad record fails alone while siblings still apply. Retries are idempotent via "
         "session_local_id/payment_local_id (sessions/payments) and voucher code. Writes one device_sync_logs row (trigger=kiosk, type=pull). "
         "An optional `device` block reports the kiosk's own state (app_version, storage_state, "
-        "battery, printer_health) and is applied to the caller's row; battery (0-100) is stored on the "
-        "linked camera_profiles row and printer_health accepts only connect|disconnect. It also stamps last_seen_at/last_heartbeat like a heartbeat, and "
+        "battery, printer_battery, printer_health) and is applied to the caller's row; battery (0-100) is stored on the "
+        "linked camera_profiles row, printer_battery (0-100) on the linked printer_profiles row, and printer_health accepts only connect|disconnect. It also stamps last_seen_at/last_heartbeat like a heartbeat, and "
         "makes a device-only push (no records) a valid request. "
         "This is the ack half only: the kiosk fetches server data via the GET endpoints "
         "(/config, /vouchers, /templates), never in this response, so the response is just the per-record "
@@ -362,7 +378,7 @@ def bulk_sync(payload: BulkSyncRequest, request: Request, db: Session = Depends(
     # be denied) but is ignored when applied; see _apply_device_update.
     has_device_update = device_payload is not None and any(
         getattr(device_payload, field) is not None
-        for field in (*DEVICE_SYNC_FIELDS, "battery", "camera_health")
+        for field in (*DEVICE_SYNC_FIELDS, "battery", "printer_battery", "camera_health")
     )
     if total == 0 and not has_device_update:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Empty bulk payload.")

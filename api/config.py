@@ -20,17 +20,20 @@ from schemas.config import (
     FrameTemplateResponse,
     PrinterProfileResponse,
 )
+from schemas.catalog import CampaignResponse
 
 router = APIRouter(prefix="/config", tags=["config"])
 
 
 @router.get("", response_model=DeviceConfigResponse)
 def get_config(request: Request, db: Session = Depends(get_db)):
-    """Device config bundle only: device, profiles, available frames, voucher count.
+    """Device config bundle: device, profiles, active campaign, frames, voucher count.
 
-    Assignment data (assignment/booth/campaign) is intentionally excluded;
-    clients get it from GET /devices/me instead. Kiosk profiles fetch is the
-    same bundle; the standalone GET /config/campaign and GET /config/profiles
+    Assignment data (assignment/booth) is intentionally excluded;
+    clients get it from GET /devices/me instead. The campaign of the
+    active campaign is included here so kiosks can display pricing
+    without a second request. Kiosk profiles fetch is the same bundle;
+    the standalone GET /config/campaign and GET /config/profiles
     endpoints were removed.
     """
     device_id = require_request_device_id(db, request)
@@ -67,6 +70,7 @@ def get_config(request: Request, db: Session = Depends(get_db)):
         device=DeviceResponse.model_validate(device) if device else None,
         camera_profile=CameraProfileResponse.model_validate(camera) if camera else None,
         printer_profile=PrinterProfileResponse.model_validate(printer) if printer else None,
+        campaign=CampaignResponse.model_validate(campaign) if campaign else None,
         frames=[FrameTemplateResponse.model_validate(f) for f in frames],
         offline_vouchers=offline_vouchers,
     )

@@ -115,10 +115,35 @@ with TestClient(app, headers=AUTH_HEADERS) as client:
         )
         db.commit()
 
-    # 1. Full camera object + name-only printer -> 201 with nested response
+    # 1. Full camera object + printer payload -> 201 with nested response
+    printer_body = {
+        "name": "PHB-58",
+        "battery": 91,
+        "driver_type": "escpos",
+        "transport": "direct",
+        "device_identifier": "usb://GEZHI/micro-printer?serial=000000000004",
+        "label_width": 48,
+        "label_height": 0,
+        "dpi": 203,
+        "darkness": 10,
+        "speed": 18,
+        "cut": True,
+        "feed": 40,
+        "margins": {"top": 0, "right": 0, "bottom": 0, "left": 0},
+        "dither": "floyd-steinberg",
+        "qr_size": 0,
+        "template": "thermal-label",
+        "print_entitlement": {
+            "prints_per_session": 2,
+            "max_reprint": 1,
+            "copy_count": 3,
+            "print_required": True,
+            "unhealthy_action": "continue",
+        },
+    }
     r = client.post(
         "/plug/camera_and_printer",
-        json={"camera_profile": CAMERA_BODY, "printer_profile": {"name": "PHB-58"}},
+        json={"camera_profile": CAMERA_BODY, "printer_profile": printer_body},
     )
     assert r.status_code == 201, r.text
     body = r.json()
@@ -129,6 +154,10 @@ with TestClient(app, headers=AUTH_HEADERS) as client:
     assert body["camera_profile"]["video_settings"]["fps"] == 30, body
     assert "captured_at" not in body["camera_profile"], body
     assert body["printer_profile"]["name"] == "PHB-58", body
+    assert body["printer_profile"]["battery"] == 91, body
+    assert body["printer_profile"]["transport"] == "direct", body
+    assert body["printer_profile"]["margins"] == printer_body["margins"], body
+    assert body["printer_profile"]["print_entitlement"]["copy_count"] == 3, body
     camera_id = body["camera_profile"]["id"]
     printer_id = body["printer_profile"]["id"]
     with remote_session() as db:
@@ -138,7 +167,18 @@ with TestClient(app, headers=AUTH_HEADERS) as client:
         cam = db.get(CameraProfile, camera_id)
         assert cam.adapter["vendor"] == "Canon.Inc", cam.adapter
         assert cam.capture_settings["aspect_ratio"] == "16:9", cam.capture_settings
-    ok("POST /plug/camera_and_printer full camera + name-only printer -> 201 nested")
+        printer = db.get(PrinterProfile, printer_id)
+        assert printer.margins == printer_body["margins"], printer.margins
+        assert printer.print_entitlement["prints_per_session"] == 2, printer.print_entitlement
+    ok("POST /plug/camera_and_printer stores and returns full camera + printer payload")
+
+    config = client.get("/config")
+    assert config.status_code == 200, config.text
+    configured_printer = config.json()["printer_profile"]
+    assert configured_printer["battery"] == 91, configured_printer
+    assert configured_printer["margins"] == printer_body["margins"], configured_printer
+    assert configured_printer["print_entitlement"] == printer_body["print_entitlement"], configured_printer
+    ok("GET /config returns the full linked printer payload")
 
     # 2. Re-plug updates the linked profiles instead of creating new rows
     with remote_session() as db:
@@ -156,6 +196,8 @@ with TestClient(app, headers=AUTH_HEADERS) as client:
     assert r.json()["camera_profile"]["source"] == "dslr-python-2", r.text
     assert r.json()["printer_profile"]["id"] == printer_id, r.text
     assert r.json()["printer_profile"]["name"] == "PHB-58b", r.text
+    assert r.json()["printer_profile"]["battery"] == 91, r.text
+    assert r.json()["printer_profile"]["print_entitlement"]["prints_per_session"] == 2, r.text
     with remote_session() as db:
         assert db.query(CameraProfile).count() == n_cam_before
         assert db.query(PrinterProfile).count() == n_prn_before

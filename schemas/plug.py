@@ -3,6 +3,8 @@ from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from schemas.config import PrinterPrintEntitlement, PrinterProfileResponse
+
 _config = {"extra": "ignore"}
 
 NAME_MAX = 200
@@ -90,10 +92,26 @@ class PlugCameraProfile(BaseModel):
 
 
 class PlugPrinterProfile(BaseModel):
-    """Kiosk-reported printer. Name only for now; unknown keys are ignored."""
+    """Kiosk-reported printer profile; unknown keys are ignored."""
 
     model_config = ConfigDict(**_config)
     name: str = Field(max_length=NAME_MAX)
+    battery: Optional[int] = Field(default=None, ge=0, le=100)
+    driver_type: Optional[str] = None
+    transport: Optional[str] = None
+    device_identifier: Optional[str] = None
+    label_width: Optional[int] = None
+    label_height: Optional[int] = None
+    dpi: Optional[int] = None
+    darkness: Optional[int] = None
+    speed: Optional[int] = None
+    cut: Optional[bool] = None
+    feed: Optional[int] = None
+    margins: Optional[dict] = None
+    dither: Optional[str] = None
+    qr_size: Optional[int] = None
+    template: Optional[str] = None
+    print_entitlement: Optional[PrinterPrintEntitlement] = None
 
 
 class PlugCameraPrinterRequest(BaseModel):
@@ -115,10 +133,7 @@ class PlugCameraProfileResponse(BaseModel):
     video_settings: Optional[dict] = None
 
 
-class PlugPrinterProfileResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    id: str
-    name: str
+PlugPrinterProfileResponse = PrinterProfileResponse
 
 
 class PlugCameraPrinterResponse(BaseModel):

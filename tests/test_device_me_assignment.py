@@ -115,14 +115,18 @@ with TestClient(app, headers=AUTH_HEADERS) as client:
     assert float(campaign["price"]) == 50000.0, campaign
     ok("GET /devices/me nests full booth + campaign objects")
 
-    # ---- /config is config-only (no assignment/booth/campaign) -------
+    # ---- /config carries config + active campaign (no assignment/booth) ----
     r = client.get("/config")
     assert r.status_code == 200, r.text
     assert r.json()["device"]["id"] == "dev-assigned-1"
     assert "assignment" not in r.json()
     assert "booth" not in r.json()
-    assert "campaign" not in r.json()
-    ok("GET /config returns config-only bundle")
+    config_campaign = r.json()["campaign"]
+    assert config_campaign["id"] == "camp-1", config_campaign
+    assert config_campaign["name"] == "Promo Test", config_campaign
+    assert config_campaign["status"] == "active", config_campaign
+    assert float(config_campaign["price"]) == 50000.0, config_campaign
+    ok("GET /config includes active campaign (no assignment/booth)")
 
     # ---- window validation ------------------------------------------------
     def _set_window(from_dt, until_dt, status="active"):

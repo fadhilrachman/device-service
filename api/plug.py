@@ -74,15 +74,18 @@ def plug_camera_and_printer(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="printer_profile.name is required.",
             )
+        printer_data = printer_in.model_dump(exclude_unset=True)
+        printer_data["name"] = printer_name
         if device.printer_profile_id is not None:
             printer = db.get(PrinterProfile, device.printer_profile_id)
         if printer is None:
-            printer = PrinterProfile(name=printer_name)
+            printer = PrinterProfile(**printer_data)
             db.add(printer)
             db.flush()
             device.printer_profile_id = printer.id
         else:
-            printer.name = printer_name
+            for key, value in printer_data.items():
+                setattr(printer, key, value)
             db.flush()
     try:
         db.commit()

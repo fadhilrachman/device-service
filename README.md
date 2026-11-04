@@ -106,7 +106,7 @@ itu ditolak 401 di endpoint device. Token operator (untuk `/verification/` dan
 | `POST` | `/auth/device/verification/` | Approve/deny oleh operator (Bearer, proxi ke SSO) |
 | `POST` | `/auth/device/token/` | Poll token saat device disetujui (proxi ke SSO) |
 | `POST` | `/auth/device/refresh/` | Rotasi refresh token (proxi ke SSO) |
-| `POST` | `/auth/device/revoke/` | Revoke device oleh operator (Bearer, proxi ke SSO) |
+| `POST` | `/auth/device/revoke/` | Revoke device: set `connectivity='disconnect'` lokal (Bearer; SSO call sementara dinonaktifkan) |
 | `POST` | `/auth/resource-token/` | Gateway resource token (Bearer device, proxi ke SSO `/v1/devices/resource-token/`) |
 
 ## Catatan produksi

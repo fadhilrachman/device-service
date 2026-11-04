@@ -118,6 +118,7 @@ class BulkDeviceItem(BaseModel):
                 "app_version": "1.4.0",
                 "storage_state": "free 12.4GB",
                 "battery": 82,
+                "printer_battery": 91,
                 "printer_health": "disconnect",
             }
         },
@@ -126,6 +127,7 @@ class BulkDeviceItem(BaseModel):
     app_version: Optional[str] = Field(default=None, max_length=APP_VERSION_MAX, description="Kiosk app version. Must fit devices.app_version (50 chars) or the request is 422.")
     storage_state: Optional[str] = Field(default=None, description="Free text storage status. Same column as PATCH /devices/heartbeat.")
     battery: Optional[int] = Field(default=None, ge=0, le=100, description="Camera battery percent 0-100. Stored on the linked camera_profiles row; rejected when the device has no camera profile.")
+    printer_battery: Optional[int] = Field(default=None, ge=0, le=100, description="Printer battery percent 0-100. Stored on the linked printer_profiles row; rejected when the device has no printer profile.")
     camera_health: Optional[str] = Field(default=None, description="Deprecated: accepted but ignored. The camera report is battery now.")
     printer_health: Optional[ConnectionState] = Field(default=None, description="Printer link state: connect or disconnect.")
 
@@ -168,6 +170,7 @@ class BulkSyncRequest(BaseModel):
                     "app_version": "1.4.0",
                     "storage_state": "free 12.4GB",
                     "battery": 82,
+                    "printer_battery": 91,
                     "printer_health": "disconnect",
                 },
                 "meta": {"app_version": "1.4.0"},
