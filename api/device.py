@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 from lib.device_assignment import get_valid_assignment
 from lib.device_identity import require_request_device_id
+from lib.sync_state import compute_has_update
 from lib.time import wib_now
 from models.booth import Booth
 from models.camera_profile import CameraProfile
@@ -56,9 +57,9 @@ def get_me(request: Request, db: Session = Depends(get_db)):
 
 @router.get("/sync/status_trigger", response_model=DeviceSyncStatusTriggerResponse)
 def get_sync_status_trigger(request: Request, db: Session = Depends(get_db)):
-    """Read-only sync flag for the caller (device id from token claim)."""
+    """Pending kiosk modules for the caller (device id from token claim)."""
     device = _get_device_or_404(db, require_request_device_id(db, request))
-    return {"is_sync_status_trigger": bool(device.is_sync_status)}
+    return {"has_update": compute_has_update(db, device)}
 
 
 @router.patch("/heartbeat", response_model=DeviceResponse)

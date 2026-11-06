@@ -42,6 +42,7 @@ class FrameTemplate(Base):
     )
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=wib_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=wib_now, onupdate=wib_now)
     deleted_at: Mapped[datetime | None] = deleted_at_column()
 
     campaigns: Mapped[list["Campaign"]] = relationship(

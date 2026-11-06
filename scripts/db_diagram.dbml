@@ -16,6 +16,8 @@ Table campaigns {
   frame_set json
   print_policy json
   delivery_policy json
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
   deleted_at timestamp [note: 'soft delete']
 }
 
@@ -26,6 +28,8 @@ Table booths {
   location varchar(200)
   status varchar(40) [not null, default: 'active', note: 'index']
   config_override json
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
   deleted_at timestamp [note: 'soft delete']
 }
 
@@ -39,7 +43,6 @@ Table devices {
   serial_number varchar(100)
   status varchar(40) [not null, default: 'active', note: 'index']
   is_verified boolean [not null, default: false]
-  is_sync_status boolean [not null, default: false]
   capabilities json
   camera_profile_id varchar(36) [unique, note: 'FK -> camera_profiles.id SET NULL, 1-1']
   printer_profile_id varchar(36) [unique, note: 'FK -> printer_profiles.id SET NULL, 1-1']
@@ -64,6 +67,8 @@ Table device_assignments {
   assigned_from timestamp
   assigned_until timestamp
   status varchar(40) [not null, default: 'active']
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
   deleted_at timestamp [note: 'soft delete']
 }
 
@@ -122,6 +127,7 @@ Table frame_templates {
   compatibility text [not null, default: '']
   publish_state varchar [not null, default: 'draft', note: 'index; enum: draft|public|archive']
   created_at timestamp [not null]
+  updated_at timestamp [not null]
   deleted_at timestamp
 }
 
@@ -170,6 +176,8 @@ Table voucher_batches {
   name varchar(200) [not null]
   entitlement_rules json
   offline_eligible boolean [not null, default: false]
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
   deleted_at timestamp
 }
 

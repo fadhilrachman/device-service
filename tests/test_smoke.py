@@ -562,6 +562,7 @@ with TestClient(app, headers=AUTH_HEADERS) as client:
         )
     r = client.get("/devices/sync/status_trigger")
     assert r.status_code == 200, r.text
+    assert set(r.json()) == {"has_update"}, r.json()
     with remote_session() as db:
         assert (
             db.query(DeviceSyncLog)
@@ -748,6 +749,8 @@ with TestClient(app, headers=AUTH_HEADERS) as client:
     # status_trigger neither stamps.
     r = client.get("/devices/sync/status_trigger", headers=live_headers)
     assert r.status_code == 200, r.text
+    assert set(r.json()) == {"has_update"}, r.json()
+    assert "config" in r.json()["has_update"], r.json()
     with remote_session() as db:
         assert db.get(Device, "test-device-live").last_synced_at is None
     ok("GET status_trigger skips last_synced_at stamp")

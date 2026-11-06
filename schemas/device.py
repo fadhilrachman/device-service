@@ -61,4 +61,4 @@ class DeviceListResponse(BaseModel):
 
 
 class DeviceSyncStatusTriggerResponse(BaseModel):
-    is_sync_status_trigger: bool = False
+    has_update: list[str] = Field(default_factory=list)

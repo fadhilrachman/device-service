@@ -197,7 +197,12 @@ def _push_tables(db: Session, device: Device, path: str) -> dict | None:
 
 
 def _record_liveness(
-    client_id: str, method: str, path: str, status_code: int, body: bytes
+    client_id: str,
+    method: str,
+    path: str,
+    status_code: int,
+    body: bytes,
+    started_at: datetime,
 ) -> None:
     try:
         with remote_session() as db:
@@ -210,7 +215,11 @@ def _record_liveness(
                 is_push = method.upper() == "GET" and path.rstrip("/") != STATUS_TRIGGER_PATH
                 if is_push:
                     tables = _push_tables(db, device, path)
-                    device.last_synced_at = now
+                    # Stamp the request start, not its completion: a mutation
+                    # that lands while the response is being built must remain
+                    # pending for the next poll.
+                    if device.last_synced_at is None or device.last_synced_at < started_at:
+                        device.last_synced_at = started_at
                     db.add(
                         DeviceSyncLog(
                             device_id=device.id,
@@ -248,6 +257,7 @@ class DeviceLivenessMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
         if request.url.path.rstrip("/") == REVOKE_PATH:
             return await call_next(request)
+        started_at = wib_now()
         response = await call_next(request)
         # `call_next` hands back a _StreamingResponse, which has no `.body`
         # attribute, so the old `getattr(response, "body", b"")` always yielded
@@ -278,6 +288,7 @@ class DeviceLivenessMiddleware(BaseHTTPMiddleware):
                 request.url.path,
                 response.status_code,
                 body,
+                started_at,
             )
         except Exception as exc:
             logger.warning("device liveness record failed: %s", exc)

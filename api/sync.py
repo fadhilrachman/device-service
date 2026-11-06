@@ -366,6 +366,7 @@ def _apply_device_update(db: Session, device: Device, item) -> bool:
     },
 )
 def bulk_sync(payload: BulkSyncRequest, request: Request, db: Session = Depends(get_db)):
+    started_at = wib_now()
     device_id = require_request_device_id(db, request)
     device = db.get(Device, device_id)
     if device is None:
@@ -438,8 +439,10 @@ def bulk_sync(payload: BulkSyncRequest, request: Request, db: Session = Depends(
             _fail(tables, "voucher", msg)
 
     # Kiosk -> server only now: the changes half moved to the GET endpoints,
-    # so this just marks the kiosk as in contact with the server.
-    device.last_synced_at = wib_now()
+    # so this just marks the kiosk as in contact with the server. Use the
+    # request start so changes made during this call stay pending.
+    if device.last_synced_at is None or device.last_synced_at < started_at:
+        device.last_synced_at = started_at
 
     failed = sum(t["failed"] for t in tables.values())
     pushed = sum(t["pushed"] for t in tables.values())

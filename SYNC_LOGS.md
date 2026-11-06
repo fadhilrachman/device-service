@@ -30,12 +30,14 @@ the campaign from `/devices/me`).
 Push rows carry a per-module "new rows" summary in `tables`, counted against
 the device's `last_synced_at` watermark read before the request stamps it
 (NULL watermark = epoch, so the first pull after (re)provisioning counts
-every live row). `meta.path` keeps the raw endpoint.
+every live row). The stamp is the request start time, so mutations that land
+while a response is being built stay pending for the next poll. `meta.path`
+keeps the raw endpoint.
 
 | GET | `tables` shape |
 | --- | --- |
 | `/config` | `{config: {device, camera_profile, printer_profile, frames, total}}` — profiles count 1 when `updated_at > watermark`, frames count published rows created after the watermark |
-| `/devices/me` | `{assignment: {assignment, booth, campaign, total}}` — 1s when the valid assignment's `assigned_from` is new (booth/campaign have no timestamp columns, they piggyback) |
+| `/devices/me` | `{assignment: {assignment, booth, campaign, total}}` — 1s when the valid assignment's `assigned_from` is new |
 | `/vouchers` | `{vouchers: {new, total}}` — the device's campaign vouchers, `new` filtered by `updated_at > watermark` |
 | `/templates` | `{templates: {frames_published, total}}` — published frames created after the watermark |
 | other GETs | `tables` NULL |
