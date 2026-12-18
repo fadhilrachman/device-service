@@ -197,6 +197,7 @@ def create_session(payload: SessionCreate, request: Request, db: Session = Depen
         state=SessionState.STARTED,
         config_snapshot_id=payload.config_snapshot_id,
         offline=payload.offline,
+        image=(payload.image or "").strip() or None,
     )
     if payload.frame_template_id:
         _apply_frame(db, db_obj, payload.frame_template_id, device)
@@ -239,6 +240,8 @@ def update_session(id: str, payload: SessionUpdate, db: Session = Depends(get_db
 
     old_device_id = db_obj.device_id
     update_data = payload.model_dump(exclude_unset=True)
+    if "image" in update_data and isinstance(update_data["image"], str):
+        update_data["image"] = update_data["image"].strip() or None
     if "frame_template_id" in update_data and payload.frame_template_id is not None:
         device = db.get(Device, payload.device_id) if payload.device_id else db.get(Device, db_obj.device_id)
         _apply_frame(db, db_obj, payload.frame_template_id, device)

@@ -102,6 +102,7 @@ def _upsert_session(db: Session, device: Device, item) -> tuple[str, bool]:
     booth_id = _checked_ref(db, Booth, item.booth_id, "booth")
     campaign_id = _checked_ref(db, Campaign, item.campaign_id, "campaign")
     incoming_code = (getattr(item, "code", None) or "").strip() or None
+    incoming_image = (getattr(item, "image", None) or "").strip() or None
 
     existing = (
         db.query(SessionModel).filter(SessionModel.client_ref == item.session_local_id).first()
@@ -117,6 +118,7 @@ def _upsert_session(db: Session, device: Device, item) -> tuple[str, bool]:
             activation_mode=activation,
             state=state,
             offline=item.offline,
+            image=incoming_image,
         )
         if item.created_at is not None:
             obj.created_at = item.created_at
@@ -132,6 +134,7 @@ def _upsert_session(db: Session, device: Device, item) -> tuple[str, bool]:
         changed = True
     else:
         changed = False
+    next_image = incoming_image if incoming_image is not None else existing.image
     changed = (
         changed
         or existing.state != state
@@ -140,6 +143,7 @@ def _upsert_session(db: Session, device: Device, item) -> tuple[str, bool]:
         or existing.booth_id != booth_id
         or existing.campaign_id != campaign_id
         or existing.offline != item.offline
+        or existing.image != next_image
     )
     if not changed:
         return existing.id, False
@@ -149,6 +153,7 @@ def _upsert_session(db: Session, device: Device, item) -> tuple[str, bool]:
     existing.booth_id = booth_id
     existing.campaign_id = campaign_id
     existing.offline = item.offline
+    existing.image = next_image
     db.flush()
     _write_synced_log(db, existing, device)
     return existing.id, True

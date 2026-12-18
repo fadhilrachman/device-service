@@ -8,6 +8,8 @@ MAX_BULK_ITEMS = 200
 # devices.app_version is String(50); enforcing it here turns an oversized value
 # into a 422 naming the field instead of a Postgres 22001 truncation error.
 APP_VERSION_MAX = 50
+# sessions.image is String(500) (migration c1d2e3f4a5b6 in ourlilphotobooth).
+SESSION_IMAGE_MAX = 500
 
 
 class BulkSessionItem(BaseModel):
@@ -24,6 +26,7 @@ class BulkSessionItem(BaseModel):
                 "campaign_id": "c1d2e3f4-a5b6-47c8-89d0-e1f2a3b4c5d6",
                 "config_snapshot_id": None,
                 "offline": True,
+                "image": "https://storage.arnatech.id/files/ses_m7a1b2c3d_x4y9z1.jpg",
                 "created_at": "2026-09-30T10:00:01",
             }
         }
@@ -38,6 +41,7 @@ class BulkSessionItem(BaseModel):
     campaign_id: Optional[str] = Field(default=None, description="Must exist when sent; no window check.")
     config_snapshot_id: Optional[str] = Field(default=None, description="Passthrough, stored as-is.")
     offline: bool = Field(default=False, description="True when the session was created offline.")
+    image: Optional[str] = Field(default=None, max_length=SESSION_IMAGE_MAX, description="Optional captured session photo URL or storage file_id (max 500 chars; preserved on retries when omitted).")
     created_at: Optional[datetime] = Field(default=None, description="Kiosk creation time (offline truth). Defaults to server time.")
 
 
@@ -147,6 +151,7 @@ class BulkSyncRequest(BaseModel):
                         "booth_id": "b1c2d3e4-f5a6-47b8-89c0-d1e2f3a4b5c6",
                         "campaign_id": "c1d2e3f4-a5b6-47c8-89d0-e1f2a3b4c5d6",
                         "offline": True,
+                        "image": "https://storage.arnatech.id/files/ses_m7a1b2c3d_x4y9z1.jpg",
                         "created_at": "2026-09-30T10:00:01",
                     }
                 ],

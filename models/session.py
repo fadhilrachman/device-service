@@ -51,6 +51,7 @@ class SessionModel(Base):
     # created before the column existed stay valid; always filled on write.
     code: Mapped[str | None] = mapped_column(String(20), nullable=True, unique=True, index=True)
     offline: Mapped[bool] = mapped_column(Boolean, default=False)
+    image: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=wib_now, index=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=wib_now, onupdate=wib_now)
     deleted_at: Mapped[datetime | None] = deleted_at_column()
